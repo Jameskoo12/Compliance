@@ -1,31 +1,93 @@
-{
-  "title": "SWAM Team Newsletter",
-  "subtitle": "Site updates & upcoming compliance  ·  Week of Jul 30, 2026  ·  El Campo, Prospero I, Prospero II, 1000 Mile Solar",
-  "footer": "Operational status reflects site reports through Jul 30. Questions on any item? Reach out to the compliance team.",
-  "sites": [
-    {
-      "name": "El Campo",
-      "avail": "~90% availability",
-      "ops": "El Campo held turbine availability around 88–92% (59–62 of 67 units). Three turbines are down for major component work — T07 (generator / brake disc), T22 (hub cabinet), and T32 (converter shroud on order) — alongside the ongoing CIM 5394 gearbox-bushing campaign.",
-      "narrative": "August opens with the DaVita and Crown PPA invoices (Aug 10), followed by routine NERC items mid-month. The month closes heavy: Q2 unaudited financials Aug 28–29, the monthly operating report Aug 30, and SPCC recertification plus EIA 923M on Aug 31. All items on track."
-    },
-    {
-      "name": "Prospero I",
-      "avail": "~99% availability",
-      "ops": "Prospero I ran at near-full inverter availability (424–425 of 425 online almost daily). Routine faults were cleared by the O&M contractor, mostly same-day, and the drone-survey DC-health remediation wrapped up with roughly 200 panels replaced.",
-      "narrative": "Mid-August brings the hedge invoice cycle (draft Aug 10, final Aug 20) and NERC checks (Aug 15). Month-end stacks up with REC transfers, Q2 unaudited financials (Aug 29), the monthly operating report (Aug 30), and EIA 923M (Aug 31). All items on track."
-    },
-    {
-      "name": "Prospero II",
-      "avail": "100% availability",
-      "ops": "Prospero II reported full inverter, module, and tracker availability, with several DC-health work orders closed out and a few underperformance items still in progress.",
-      "narrative": "The annual availability report leads the month (Aug 8), with the lender monthly operating report Aug 14 and PPA invoices Aug 20. Month-end is the big push: the full Q2 financials cycle Aug 28–29 and EIA 923M Aug 31. All items on track."
-    },
-    {
-      "name": "1000 Mile Solar",
-      "avail": "Construction phase",
-      "ops": "No operational data yet — 1000 Mile remains in construction. Compliance activity is the heaviest of any site this month.",
-      "narrative": "Early August covers the monthly operating reports, the SPP Resource Adequacy workbook (Aug 1), the draft invoice (Aug 10) and EIA-860M (Aug 15). Month-end is the heaviest stretch: Q2 financial statements (Aug 29) and the full financing-agreement notice cycle (Aug 30)."
-    }
-  ]
-}
+# Weekly Compliance Tracker
+
+Turn a compliance-grid export (`.xlsx`) into three polished, monochrome Word documents:
+
+- **Compliance Brief** — an internal monthly lookahead, grouped by week then site, one line per item (exhaustive).
+- **Overdue Report** — every item past its compliance deadline, with days overdue, owner, escalation, and requirement excerpt.
+- **Team Newsletter** — a high-level, team-facing page with a per-site availability figure, an ops-health summary, a compliance-cycle narrative, and the top upcoming items.
+
+Pure Python, one dependency footprint (`openpyxl` + `python-docx`), no external services.
+
+## Install
+
+```bash
+git clone https://github.com/your-org/weekly-compliance-tracker.git
+cd weekly-compliance-tracker
+python -m pip install -e .
+```
+
+That installs a `compliance-tracker` command. (Or skip the install and run it in place with `python -m compliance_tracker …`.)
+
+## Usage
+
+**1. Discover the site names in your export** (they must match exactly):
+
+```bash
+compliance-tracker list-sites --export export.xlsx
+```
+
+**2. Build the brief and overdue report for a month:**
+
+```bash
+compliance-tracker run \
+  --export export.xlsx \
+  --year 2026 --month 8 \
+  --sites "El Campo;Prospero I;Prospero II;1000 Mile Solar" \
+  --outdir out
+```
+
+**3. Also build the newsletter** (it needs the ops/narrative prose, supplied as JSON — see `examples/newsletter_config.example.json`):
+
+```bash
+compliance-tracker run \
+  --export export.xlsx \
+  --year 2026 --month 8 \
+  --sites "El Campo;Prospero I;Prospero II;1000 Mile Solar" \
+  --newsletter-config newsletter_config.json \
+  --outdir out
+```
+
+Omit `--year`/`--month` to use the current month. Use `--no-brief` or `--no-overdue` to skip a document.
+
+## How selection works
+
+Each run re-reads the raw export from scratch and prints a verification block (row counts, per-week totals, undated-item count) so the output is auditable. The pipeline:
+
+1. **Site filter** — a row counts for a site if that site is an exact semicolon-separated token in the `Plants` column. Multi-plant rows attach to every tracked site they mention.
+2. **Status split** — `Closed` is dropped; `Overdue` goes to the Overdue Report; everything else with a deadline in the month goes to the Brief.
+3. **Month window** — the 1st through the true last day of the month. Weeks are days 1–7, 8–14, 15–21, and **22 through month-end** (the final week always extends to 28/29/30/31).
+4. **Internal deadline** = compliance deadline − “Days before internal deadline” (falls back to “Days before deadline”).
+5. **Categorization** (used in the Overdue Report) reads the whole row — compliance name, task name, tags, contract type, and description together — because tags alone misclassify (e.g. insurance items carry no “Insurance” tag; financing-agreement deliverables are lender items even when tagged “Contract”).
+
+## Expected export columns
+
+Matched by header name (order-independent): `Status`, `Compliance`, `Task Name`, `Current compliance deadline`, `Tags`, `Priority`, `Description`, `Responsibility`, `Days before internal deadline`, `Days before deadline`, `Escalation Manager`, `Contract`, `Contract Type`, `Plants`.
+
+## Project layout
+
+```
+compliance_tracker/
+  extract.py      read the export -> Item / MonthExtract
+  categorize.py   full-row category assignment
+  brief.py        Compliance Brief builder
+  overdue.py      Overdue Report builder
+  newsletter.py   Team Newsletter builder
+  styling.py      shared monochrome docx styling
+  cli.py          command-line interface
+examples/
+  newsletter_config.example.json
+tests/
+  test_extract.py
+```
+
+## Development
+
+```bash
+python -m pip install -e . pytest
+pytest
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
