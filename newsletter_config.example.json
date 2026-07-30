@@ -1,0 +1,19 @@
+"""Weekly Compliance Tracker — turn a compliance grid export into three Word documents."""
+
+from .extract import extract_month, list_sites, MonthExtract, Item
+from .categorize import categorize_all
+from .brief import build_brief
+from .overdue import build_overdue
+from .newsletter import build_newsletter
+
+__version__ = "1.0.0"
+__all__ = [
+    "extract_month",
+    "list_sites",
+    "MonthExtract",
+    "Item",
+    "categorize_all",
+    "build_brief",
+    "build_overdue",
+    "build_newsletter",
+]
